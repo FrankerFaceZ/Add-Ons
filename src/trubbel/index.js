@@ -23,6 +23,7 @@ import { Inventory_Drops } from "./settings/inventory/drops";
 import { Twilight_AiConsent } from "./settings/twilight/ai-consent";
 import { Twilight_Clips } from "./settings/twilight/clips";
 import { Twilight_CSS } from "./settings/twilight/custom-style";
+import { Twilight_CustomSidebar } from "./settings/twilight/custom-sidebar";
 import { Twilight_Experiments } from "./settings/twilight/experiments";
 import { Twilight_IconFinder } from "./settings/twilight/icon-finder";
 import { Twilight_Moderator } from "./settings/twilight/moderator";
@@ -68,6 +69,7 @@ class Trubbel extends Addon {
       // Twilight
       this.inject(Twilight_AiConsent);
       this.inject(Twilight_CSS);
+      this.inject(Twilight_CustomSidebar);
       this.inject(Twilight_IconFinder);
       this.inject(Twilight_Moderator);
       this.inject(Twilight_Prime);
