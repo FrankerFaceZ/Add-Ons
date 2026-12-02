@@ -141,13 +141,21 @@ export default class Emotes extends FrankerFaceZ.utilities.module.Module {
 		if (emoteSet) {
 			if (showUnlisted || force || !this.isEmoteUnlisted(emote)) {
 				const emotes = emoteSet.emotes || {};
+				let ffzEmote = emotes[emote.id];
 
-				const convertedEmote = this.convertEmote(emote);
-				if (!convertedEmote) return false;
+				if (ffzEmote) {
+					if (!ffzEmote.aliases.includes(emote.name)) {
+						ffzEmote.aliases.push(emote.name);
+					}
+				}
+				else {
+					const convertedEmote = this.convertEmote(emote);
+					if (!convertedEmote) return false;
 
-				emotes[emote.id] = convertedEmote;
+					ffzEmote = convertedEmote;
+				}
 
-				this.setChannelSet(channel, Object.values(emotes));
+				this.emotes.addEmoteToSet(this.getChannelSetID(channel, false), ffzEmote);
 				return true;
 			}
 		}
@@ -155,17 +163,23 @@ export default class Emotes extends FrankerFaceZ.utilities.module.Module {
 		return false;
 	}
 
-	removeEmoteFromChannelSet(channel, emoteID) {
+	removeEmoteFromChannelSet(channel, emote) {
 		const emoteSet = this.getChannelSet(channel);
 
 		if (emoteSet) {
 			const emotes = emoteSet.emotes || {};
 
-			if (!emotes[emoteID]) return false;
+			const ffzEmote = emotes[emote.id];
+			if (!ffzEmote) return false;
 
-			delete emotes[emoteID];
+			ffzEmote.aliases = ffzEmote.aliases.filter(alias => alias !== emote.name);
+			if (!ffzEmote.aliases.length) {
+				this.emotes.removeEmoteFromSet(this.getChannelSetID(channel, false), emote.id);
+			}
+			else {
+				this.emotes.addEmoteToSet(this.getChannelSetID(channel, false), ffzEmote);
+			}
 
-			this.setChannelSet(channel, Object.values(emotes));
 			return true;
 		}
 
@@ -276,13 +290,14 @@ export default class Emotes extends FrankerFaceZ.utilities.module.Module {
 					case 'UPDATE':
 						if (!oldEmote) break;
 
-						completed = this.addEmoteToChannelSet(channel, emote.value);
+						completed = this.removeEmoteFromChannelSet(channel, emote.old_value);
+						completed = completed && this.addEmoteToChannelSet(channel, emote.value);
 						break;
 					case 'ADD':
 						completed = this.addEmoteToChannelSet(channel, emote.value);
 						break;
 					case 'REMOVE':
-						completed = this.removeEmoteFromChannelSet(channel, emoteId);
+						completed = this.removeEmoteFromChannelSet(channel, emote.old_value);
 						break;
 				}
 
@@ -362,6 +377,7 @@ export default class Emotes extends FrankerFaceZ.utilities.module.Module {
 			width: formatEmoteVersions[0]?.width,
 			height: formatEmoteVersions[0]?.height,
 			click_url: this.api.getEmoteAppURL(emote),
+			original_name: emote.data?.name,
 			SEVENTV_emote: emote
 		};
 
