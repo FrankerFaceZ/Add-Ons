@@ -48,7 +48,14 @@
       <div class="ts-card__avatar-wrap side-nav-card__avatar tw-flex-shrink-0" :class="{ 'side-nav-card__avatar--offline': item.offline }">
         <img class="ts-card__avatar" :src="item.avatar" :alt="item.displayName" :style="{ outlineColor: item.color }" />
 
-        <div v-if="guest" class="ts-card__guest-avatar">
+        <div v-if="item.costream" class="ts-card__costream-badge">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M7.375 16.254a7 7 0 1 1 9.25 0l.531 2.124a9 9 0 1 0-10.312 0l.53-2.124Z" />
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M8 22h2l1.752-7.008a4 4 0 0 0 .496 0L14 22h2l-1.899-7.596a4 4 0 1 0-4.202 0L8 22Z" />
+          </svg>
+        </div>
+
+        <div v-else-if="guest" class="ts-card__guest-avatar">
           <img :key="guest.id" :src="guest.avatar" :alt="guest.displayName" />
           <div class="ts-card__guest-avatar-border" />
         </div>
@@ -88,6 +95,10 @@
             </svg>
             <span>{{ uptime }}</span>
           </div>
+        </div>
+
+        <div v-if="costreamTitle" class="ts-card__row">
+          <p class="ts-card__sub ts-card__costream-title" :title="costreamTitle">{{ costreamTitle }}</p>
         </div>
 
         <div v-if="compactEvents" class="ts-card__indicator ts-card__indicator--compact">
@@ -165,6 +176,11 @@ export default {
       if (this.item.game) return this.item.game;
       if (this.settings.title_fallback && this.item.stream && this.item.stream.title) return this.item.stream.title;
       return null;
+    },
+
+    costreamTitle() {
+      if (!this.item.costream || !this.item.game) return null;
+      return (this.item.stream && this.item.stream.title) || null;
     },
 
     categoryURL() {
@@ -280,7 +296,8 @@ export default {
         ? null
         : {
             total: this.tNumber(item.viewers),
-            own: item.ownViewers != null ? this.tNumber(item.ownViewers) : null
+            own: item.ownViewers != null ? this.tNumber(item.ownViewers) : null,
+            type: item.viewersType
           };
 
       return createCard({

@@ -208,6 +208,24 @@
   background-color: var(--color-background-body);
   overflow: hidden;
 }
+.ts-card__costream-badge {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  z-index: 2;
+  pointer-events: none;
+  display: flex;
+  padding: 2px;
+  border: 2px solid var(--color-background-body);
+  border-radius: var(--border-radius-rounded);
+  background-color: var(--color-white);
+  color: var(--color-brand-accent-zero);
+}
+.ts-card__costream-badge svg {
+  display: block;
+  width: 12px;
+  height: 12px;
+}
 .ts-card__guest-avatar img {
   display: block;
   width: 1.6rem;
