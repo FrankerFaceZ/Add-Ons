@@ -466,6 +466,9 @@
   display: block;
   padding-top: 56.25%;
 }
+.ts-tip--locked .ts-tip__preview iframe {
+  pointer-events: auto;
+}
 .ts-tip__preview img,
 .ts-tip__preview iframe {
   position: absolute;

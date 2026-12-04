@@ -142,9 +142,50 @@ import { formatName, formatUptime, getIndicators, getThumbnailURL, getVideoPrevi
 import { createCard } from "../tooltips";
 
 const { Tooltip } = FrankerFaceZ.utilities.tooltip;
-const { createElement } = FrankerFaceZ.utilities.dom;
+const { createElement, on, off } = FrankerFaceZ.utilities.dom;
 
 let open_tips = 0;
+
+const cards = new Set();
+let locked = null;
+
+function onKeyDown(event) {
+  if (event.key !== "Shift" || event.repeat || locked) return;
+
+  for (const card of cards)
+    if (card.isTooltipOpen()) {
+      card.lockTooltip();
+      break;
+    }
+}
+
+function onKeyUp(event) {
+  if (event.key === "Shift" && locked) locked.unlockTooltip();
+}
+
+function onMouseMove(event) {
+  if (locked && !event.shiftKey) locked.unlockTooltip();
+}
+
+function addCard(card) {
+  if (!cards.size) {
+    on(document, "keydown", onKeyDown);
+    on(document, "keyup", onKeyUp);
+    on(document, "mousemove", onMouseMove);
+  }
+  cards.add(card);
+}
+
+function removeCard(card) {
+  if (locked === card) locked = null;
+  cards.delete(card);
+
+  if (!cards.size) {
+    off(document, "keydown", onKeyDown);
+    off(document, "keyup", onKeyUp);
+    off(document, "mousemove", onMouseMove);
+  }
+}
 
 const GUEST_CYCLE = 3000;
 
@@ -248,9 +289,21 @@ export default {
         return options;
       }
     });
+
+    const tips = this._tooltip,
+      enter = tips._enter;
+
+    tips._enter = target => {
+      if (locked && locked !== this) return;
+      return enter.call(tips, target);
+    };
+
+    addCard(this);
   },
 
   beforeDestroy() {
+    removeCard(this);
+
     if (this._tooltip) {
       this._tooltip.destroy();
       this._tooltip = null;
@@ -258,6 +311,37 @@ export default {
   },
 
   methods: {
+    getTip() {
+      const tips = this._tooltip;
+      return tips ? this.$el[tips._accessor] : null;
+    },
+
+    isTooltipOpen() {
+      const tip = this.getTip();
+      return !!(tip && tip.visible);
+    },
+
+    lockTooltip() {
+      const tip = this.getTip();
+      if (!tip || !tip.visible) return;
+
+      locked = this;
+      this.$el.dataset.forceOpen = "true";
+      if (tip.outer) tip.outer.classList.add("ts-tip--locked");
+    },
+
+    unlockTooltip() {
+      if (locked === this) locked = null;
+      delete this.$el.dataset.forceOpen;
+
+      const tip = this.getTip();
+      if (!tip) return;
+
+      if (tip.outer) tip.outer.classList.remove("ts-tip--locked");
+
+      if (tip.visible && !this.$el.matches(":hover")) this._tooltip.hide(tip);
+    },
+
     onPinClick(event) {
       const tips = this._tooltip;
       if (tips) {
