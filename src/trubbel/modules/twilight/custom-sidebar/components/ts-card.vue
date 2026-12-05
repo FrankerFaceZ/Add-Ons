@@ -6,6 +6,8 @@
       'ts-card--no-avatar': !settings.show_avatars,
       'ts-card--no-outline': !settings.avatar_outline
     }"
+    @mouseenter="startGuestCycle"
+    @mouseleave="stopGuestCycle"
   >
     <div
       class="ts-card__link side-nav-card__link tw-relative tw-flex tw-align-items-center tw-flex-nowrap tw-full-width tw-pd-y-05 tw-pd-x-05"
@@ -187,10 +189,16 @@ function removeCard(card) {
   }
 }
 
-const GUEST_CYCLE = 3000;
+const GUEST_CYCLE = 1500;
 
 export default {
   props: ["item", "settings", "uptimes", "now", "pinned", "togglePin", "formatShort"],
+
+  data() {
+    return {
+      guestIndex: 0
+    };
+  },
 
   computed: {
     name() {
@@ -208,9 +216,8 @@ export default {
     },
 
     guest() {
-      const count = this.guestCount;
-      if (!count) return null;
-      return this.item.guests[Math.floor(this.now / GUEST_CYCLE) % count];
+      if (!this.guestCount) return null;
+      return this.item.guests[this.guestIndex] || this.item.guests[0];
     },
 
     subText() {
@@ -303,6 +310,7 @@ export default {
 
   beforeDestroy() {
     removeCard(this);
+    this.stopGuestCycle();
 
     if (this._tooltip) {
       this._tooltip.destroy();
@@ -311,6 +319,21 @@ export default {
   },
 
   methods: {
+    startGuestCycle() {
+      this.stopGuestCycle();
+      this._guest_timer = setInterval(() => {
+        const count = this.guestCount;
+        if (count > 1) this.guestIndex = (this.guestIndex + 1) % count;
+      }, GUEST_CYCLE);
+    },
+
+    stopGuestCycle() {
+      if (this._guest_timer) {
+        clearInterval(this._guest_timer);
+        this._guest_timer = null;
+      }
+    },
+
     getTip() {
       const tips = this._tooltip;
       return tips ? this.$el[tips._accessor] : null;
