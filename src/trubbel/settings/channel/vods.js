@@ -129,13 +129,84 @@ export class Channel_VODs extends FrankerFaceZ.utilities.module.Module {
       changed: val => this.autoSkipMutedSegments.handleSettingChange(val)
     });
 
-    // Channel - VODs - Segments - Display a notification whenever a muted segment is skipped
+    // Channel - VODs - Segments - Show a notice before a muted segment starts
+    this.settings.add("addon.trubbel.channel.vods.segments.skip_muted.upcoming", {
+      default: false,
+      ui: {
+        sort: 1,
+        path: "Add-Ons > Trubbel\u2019s Utilities > Channel > VODs >> Segments",
+        title: "Show a notice before a muted segment starts",
+        description: "Displays a notice in the player before a muted segment is skipped, including how long the muted segment is.",
+        component: "setting-check-box"
+      }
+    });
+
+    // Channel - VODs - Segments - Upcoming notice time
+    this.settings.add("addon.trubbel.channel.vods.segments.skip_muted.upcoming.duration", {
+      default: 3,
+      ui: {
+        sort: 2,
+        path: "Add-Ons > Trubbel\u2019s Utilities > Channel > VODs >> Segments",
+        title: "Upcoming notice time",
+        description: "How many seconds before a muted segment the notice appears. Valid range: 1 - 60.",
+        component: "setting-text-box",
+        process: "to_int",
+        bounds: [1, 60]
+      }
+    });
+
+    // Channel - VODs - Segments - Show a notice when a muted segment is skipped
     this.settings.add("addon.trubbel.channel.vods.segments.skip_muted.notification", {
       default: false,
       ui: {
-        sort: 0,
+        sort: 3,
         path: "Add-Ons > Trubbel\u2019s Utilities > Channel > VODs >> Segments",
-        title: "Display a notification whenever a muted segment is skipped",
+        title: "Show a notice when a muted segment is skipped",
+        component: "setting-check-box"
+      }
+    });
+
+    // Channel - VODs - Segments - Skipped notice duration
+    this.settings.add("addon.trubbel.channel.vods.segments.skip_muted.notification.duration", {
+      default: 5,
+      ui: {
+        sort: 4,
+        path: "Add-Ons > Trubbel\u2019s Utilities > Channel > VODs >> Segments",
+        title: "Skipped notice duration",
+        description: "How many seconds the notice stays visible after a muted segment is skipped. Valid range: 1 - 60.",
+        component: "setting-text-box",
+        process: "to_int",
+        bounds: [1, 60]
+      }
+    });
+
+    // Channel - VODs - Segments - Notice position
+    this.settings.add("addon.trubbel.channel.vods.segments.skip_muted.notice_position", {
+      default: "bottom-right",
+      ui: {
+        sort: 5,
+        path: "Add-Ons > Trubbel\u2019s Utilities > Channel > VODs >> Segments",
+        title: "Notice position",
+        description: "Choose where within the player the muted segment notices appear.",
+        component: "setting-select-box",
+        data: [
+          { title: "Top Left", value: "top-left" },
+          { title: "Top Right", value: "top-right" },
+          { title: "Bottom Left", value: "bottom-left" },
+          { title: "Bottom Right", value: "bottom-right" }
+        ]
+      },
+      changed: () => this.autoSkipMutedSegments.updateNoticePosition()
+    });
+
+    // Channel - VODs - Segments - Don't skip muted segments the user seeks into
+    this.settings.add("addon.trubbel.channel.vods.segments.skip_muted.manual_seek", {
+      default: false,
+      ui: {
+        sort: 6,
+        path: "Add-Ons > Trubbel\u2019s Utilities > Channel > VODs >> Segments",
+        title: "Don't skip muted segments you seek into",
+        description: "Only skip a muted segment when normal playback reaches it. Seeking directly into a muted segment will let it play.",
         component: "setting-check-box"
       }
     });
