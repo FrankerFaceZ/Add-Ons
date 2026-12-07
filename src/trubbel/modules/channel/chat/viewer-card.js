@@ -89,6 +89,7 @@ export default class ViewerCards {
     this.on("trubbel:mention-click", this.handleMentionClick, this);
     this.on("trubbel:viewer-list-click", this.handleViewerListClick, this);
     this.on("trubbel:pinned-message-click", this.handlePinnedMessageClick, this);
+    this.on("trubbel:open-viewer-card", this.handleOpenRequest, this);
 
     this.setupDOMListeners();
   }
@@ -103,6 +104,7 @@ export default class ViewerCards {
     this.off("trubbel:mention-click", this.handleMentionClick, this);
     this.off("trubbel:viewer-list-click", this.handleViewerListClick, this);
     this.off("trubbel:pinned-message-click", this.handlePinnedMessageClick, this);
+    this.off("trubbel:open-viewer-card", this.handleOpenRequest, this);
 
     this.removeDOMListeners();
     this.closeAllCards();
@@ -570,6 +572,20 @@ export default class ViewerCards {
       console.error("[ViewerCards] 7TV fetch error:", err);
       return null;
     }
+  }
+
+  handleOpenRequest(login) {
+    if (typeof login !== "string") return;
+    login = login.trim().replace(/^@/, "").toLowerCase();
+    if (!login) return;
+
+    const service = this.resolve("site.chat")?.ChatService?.first;
+    const props = service && service.props;
+    const room = props && props.channelLogin
+      ? { id: props.channelID || null, login: props.channelLogin }
+      : this.getCurrentRoom();
+
+    this.openCard({ login: login, displayName: login }, room, null);
   }
 
   async openCard(user, room, event, source) {
