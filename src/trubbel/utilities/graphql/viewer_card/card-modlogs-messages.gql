@@ -83,15 +83,57 @@ query Trubbel_ViewerCardModLogsMessagesBySender($channelID: ID!, $senderID: ID!,
               id
               status
               sentAt
+              resolvedAt
               caughtMessageReason {
                 mainReason
                 automodFailure {
                   category
+                  level
+                  boundaries {
+                    start
+                    end
+                  }
+                }
+                blockedTermFailure {
+                  includesPrivateTerm
+                  termsFound {
+                    id
+                    isPrivate
+                    boundary {
+                      start
+                      end
+                    }
+                    ownerChannelIdentifier
+                  }
                 }
               }
               content {
                 text
+                fragments {
+                  text
+                  content {
+                    ... on AutoMod {
+                      isCensored
+                    }
+                    ... on Emote {
+                      emoteID: id
+                      setID
+                      token
+                    }
+                    ... on User {
+                      id
+                      login
+                    }
+                    __typename
+                  }
+                  __typename
+                }
                 __typename
+              }
+              resolver {
+                id
+                login
+                displayName
               }
               sender {
                 id

@@ -23,6 +23,11 @@ const VIEWERS_PATHS = [
   "M6 8a6 6 0 1 1 7.025 5.913l.012.036A3 3 0 0 0 15.883 16H17a4 4 0 0 1 4 4v2h-2v-2a2 2 0 0 0-2-2h-1.117A5 5 0 0 1 12 16.15 5 5 0 0 1 8.117 18H7a2 2 0 0 0-2 2v2H3v-2a4 4 0 0 1 4-4h1.117a3 3 0 0 0 2.846-2.051l.012-.036A6.002 6.002 0 0 1 6 8Zm6 4a4 4 0 1 1 0-8 4 4 0 0 1 0 8Z"
 ];
 
+const COSTREAM_PATHS = [
+  "M7.375 16.254a7 7 0 1 1 9.25 0l.531 2.124a9 9 0 1 0-10.312 0l.53-2.124Z",
+  "M8 22h2l1.752-7.008a4 4 0 0 0 .496 0L14 22h2l-1.899-7.596a4 4 0 1 0-4.202 0L8 22Z"
+];
+
 function createPathIcon(paths) {
   return (
     <svg class="ts-icon" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
@@ -38,7 +43,7 @@ function createViewerCount(viewers) {
 
   return (
     <span class="ts-tip__viewers">
-      {createPathIcon(COLLAB_VIEWERS_PATHS)}
+      {createPathIcon(viewers.type === "costream" ? COSTREAM_PATHS : COLLAB_VIEWERS_PATHS)}
       <span>{viewers.total}</span>
       <span class="ts-tip__viewers-own">
         ({createPathIcon(VIEWERS_PATHS)}

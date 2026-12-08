@@ -79,7 +79,10 @@
             </div>
           </div>
           <div v-else-if="item.caught" class="cvc-automod">
-            <div class="cvc-automod__header">
+            <div v-if="isRestrictedMessage(item.caught)" class="cvc-automod__header">
+              This message was not delivered to Chat (sent by Restricted Suspicious User).
+            </div>
+            <div v-else class="cvc-automod__header">
               <a href="https://link.twitch.tv/automod_blog" target="_blank" rel="noopener noreferrer"><img class="cvc-msg__badge" alt="AutoMod badge"
                 src="https://static-cdn.jtvnw.net/badges/v1/df9095f6-a8a0-4cc2-bb33-d908c0adffb8/1"
                 srcset="https://static-cdn.jtvnw.net/badges/v1/df9095f6-a8a0-4cc2-bb33-d908c0adffb8/1 1x, https://static-cdn.jtvnw.net/badges/v1/df9095f6-a8a0-4cc2-bb33-d908c0adffb8/2 2x, https://static-cdn.jtvnw.net/badges/v1/df9095f6-a8a0-4cc2-bb33-d908c0adffb8/3 4x"></a><span class="cvc-automod__name">AutoMod</span>: {{ automodText(item.caught) }}
@@ -698,6 +701,10 @@ export default {
         container.removeEventListener('scroll', this._messagesScrollBound);
       }
       this._messagesScrollBound = null;
+    },
+
+    isRestrictedMessage(m) {
+      return !!(m && m.caughtMessageReason && m.caughtMessageReason.mainReason === 'LOW_TRUST_RESTRICTED');
     },
 
     automodText(m) {

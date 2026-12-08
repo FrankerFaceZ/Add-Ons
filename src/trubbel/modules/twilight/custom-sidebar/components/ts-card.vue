@@ -6,6 +6,8 @@
       'ts-card--no-avatar': !settings.show_avatars,
       'ts-card--no-outline': !settings.avatar_outline
     }"
+    @mouseenter="startGuestCycle"
+    @mouseleave="stopGuestCycle"
   >
     <div
       class="ts-card__link side-nav-card__link tw-relative tw-flex tw-align-items-center tw-flex-nowrap tw-full-width tw-pd-y-05 tw-pd-x-05"
@@ -48,7 +50,14 @@
       <div class="ts-card__avatar-wrap side-nav-card__avatar tw-flex-shrink-0" :class="{ 'side-nav-card__avatar--offline': item.offline }">
         <img class="ts-card__avatar" :src="item.avatar" :alt="item.displayName" :style="{ outlineColor: item.color }" />
 
-        <div v-if="guest" class="ts-card__guest-avatar">
+        <div v-if="item.costream" class="ts-card__costream-badge">
+          <svg width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M7.375 16.254a7 7 0 1 1 9.25 0l.531 2.124a9 9 0 1 0-10.312 0l.53-2.124Z" />
+            <path fill-rule="evenodd" clip-rule="evenodd" d="M8 22h2l1.752-7.008a4 4 0 0 0 .496 0L14 22h2l-1.899-7.596a4 4 0 1 0-4.202 0L8 22Z" />
+          </svg>
+        </div>
+
+        <div v-else-if="guest" class="ts-card__guest-avatar">
           <img :key="guest.id" :src="guest.avatar" :alt="guest.displayName" />
           <div class="ts-card__guest-avatar-border" />
         </div>
@@ -88,6 +97,10 @@
             </svg>
             <span>{{ uptime }}</span>
           </div>
+        </div>
+
+        <div v-if="costreamTitle" class="ts-card__row">
+          <p class="ts-card__sub ts-card__costream-title" :title="costreamTitle">{{ costreamTitle }}</p>
         </div>
 
         <div v-if="compactEvents" class="ts-card__indicator ts-card__indicator--compact">
@@ -131,14 +144,61 @@ import { formatName, formatUptime, getIndicators, getThumbnailURL, getVideoPrevi
 import { createCard } from "../tooltips";
 
 const { Tooltip } = FrankerFaceZ.utilities.tooltip;
-const { createElement } = FrankerFaceZ.utilities.dom;
+const { createElement, on, off } = FrankerFaceZ.utilities.dom;
 
 let open_tips = 0;
 
-const GUEST_CYCLE = 3000;
+const cards = new Set();
+let locked = null;
+
+function onKeyDown(event) {
+  if (event.key !== "Shift" || event.repeat || locked) return;
+
+  for (const card of cards)
+    if (card.isTooltipOpen()) {
+      card.lockTooltip();
+      break;
+    }
+}
+
+function onKeyUp(event) {
+  if (event.key === "Shift" && locked) locked.unlockTooltip();
+}
+
+function onMouseMove(event) {
+  if (locked && !event.shiftKey) locked.unlockTooltip();
+}
+
+function addCard(card) {
+  if (!cards.size) {
+    on(document, "keydown", onKeyDown);
+    on(document, "keyup", onKeyUp);
+    on(document, "mousemove", onMouseMove);
+  }
+  cards.add(card);
+}
+
+function removeCard(card) {
+  if (locked === card) locked = null;
+  cards.delete(card);
+
+  if (!cards.size) {
+    off(document, "keydown", onKeyDown);
+    off(document, "keyup", onKeyUp);
+    off(document, "mousemove", onMouseMove);
+  }
+}
+
+const GUEST_CYCLE = 1500;
 
 export default {
   props: ["item", "settings", "uptimes", "now", "pinned", "togglePin", "formatShort"],
+
+  data() {
+    return {
+      guestIndex: 0
+    };
+  },
 
   computed: {
     name() {
@@ -156,15 +216,19 @@ export default {
     },
 
     guest() {
-      const count = this.guestCount;
-      if (!count) return null;
-      return this.item.guests[Math.floor(this.now / GUEST_CYCLE) % count];
+      if (!this.guestCount) return null;
+      return this.item.guests[this.guestIndex] || this.item.guests[0];
     },
 
     subText() {
       if (this.item.game) return this.item.game;
       if (this.settings.title_fallback && this.item.stream && this.item.stream.title) return this.item.stream.title;
       return null;
+    },
+
+    costreamTitle() {
+      if (!this.item.costream || !this.item.game) return null;
+      return (this.item.stream && this.item.stream.title) || null;
     },
 
     categoryURL() {
@@ -232,9 +296,22 @@ export default {
         return options;
       }
     });
+
+    const tips = this._tooltip,
+      enter = tips._enter;
+
+    tips._enter = target => {
+      if (locked && locked !== this) return;
+      return enter.call(tips, target);
+    };
+
+    addCard(this);
   },
 
   beforeDestroy() {
+    removeCard(this);
+    this.stopGuestCycle();
+
     if (this._tooltip) {
       this._tooltip.destroy();
       this._tooltip = null;
@@ -242,6 +319,52 @@ export default {
   },
 
   methods: {
+    startGuestCycle() {
+      this.stopGuestCycle();
+      this._guest_timer = setInterval(() => {
+        const count = this.guestCount;
+        if (count > 1) this.guestIndex = (this.guestIndex + 1) % count;
+      }, GUEST_CYCLE);
+    },
+
+    stopGuestCycle() {
+      if (this._guest_timer) {
+        clearInterval(this._guest_timer);
+        this._guest_timer = null;
+      }
+    },
+
+    getTip() {
+      const tips = this._tooltip;
+      return tips ? this.$el[tips._accessor] : null;
+    },
+
+    isTooltipOpen() {
+      const tip = this.getTip();
+      return !!(tip && tip.visible);
+    },
+
+    lockTooltip() {
+      const tip = this.getTip();
+      if (!tip || !tip.visible) return;
+
+      locked = this;
+      this.$el.dataset.forceOpen = "true";
+      if (tip.outer) tip.outer.classList.add("ts-tip--locked");
+    },
+
+    unlockTooltip() {
+      if (locked === this) locked = null;
+      delete this.$el.dataset.forceOpen;
+
+      const tip = this.getTip();
+      if (!tip) return;
+
+      if (tip.outer) tip.outer.classList.remove("ts-tip--locked");
+
+      if (tip.visible && !this.$el.matches(":hover")) this._tooltip.hide(tip);
+    },
+
     onPinClick(event) {
       const tips = this._tooltip;
       if (tips) {
@@ -280,7 +403,8 @@ export default {
         ? null
         : {
             total: this.tNumber(item.viewers),
-            own: item.ownViewers != null ? this.tNumber(item.ownViewers) : null
+            own: item.ownViewers != null ? this.tNumber(item.ownViewers) : null,
+            type: item.viewersType
           };
 
       return createCard({

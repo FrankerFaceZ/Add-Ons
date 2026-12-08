@@ -127,6 +127,7 @@ export class SidebarPreviews {
 
     for (const card of el.querySelectorAll(".side-nav-card")) {
       if (card.parentElement?.closest(".side-nav-card")) continue;
+      if (card.closest(".ts-dialog")) continue;
       if (card.classList.contains("trubbel-pinned-channel-card")) continue;
       if (card.classList.contains("ffz--side-nav-card-offline") ||
         card.querySelector(".side-nav-card__avatar--offline")) continue;
@@ -177,6 +178,8 @@ export class SidebarPreviews {
   getCardFromTarget(target) {
     let card = target?.closest?.(".side-nav-card");
     if (!card || !card.closest(".side-nav")) return null;
+    // Custom sidebar has their own tooltips
+    if (card.closest(".ts-dialog")) return null;
 
     let parent;
     while ((parent = card.parentElement?.closest(".side-nav-card")))

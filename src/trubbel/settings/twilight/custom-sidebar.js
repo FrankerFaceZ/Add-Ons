@@ -276,6 +276,7 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
         sort: 0,
         path: 'Add-Ons > Trubbel\u2019s Utilities > Overall > Custom Sidebar > Tooltips >> Preview',
         title: "Preview Type",
+        description: "**Note:** Video previews of streams with content warnings (such as mature-rated games) may show \"intended for certain audiences\" overlays. Press and hold down **Shift** while a tooltip is open to keep it in place, then click on **Start Watching** in the preview.",
         component: "setting-select-box",
         data: [
           { value: 0, title: "No Preview" },

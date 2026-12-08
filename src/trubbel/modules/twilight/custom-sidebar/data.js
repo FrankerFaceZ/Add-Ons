@@ -67,7 +67,11 @@ export function cardToItem(props) {
       10
     ),
     costream = props.costreamDetails,
-    guests = props.tooltipContent?.props?.guests;
+    guests = props.tooltipContent?.props?.guests,
+    own_viewers = live ? props.viewerCount ?? stream.viewersCount ?? 0 : null,
+    costream_total = live && costream?.totalViewersCount ? costream.totalViewersCount : null,
+    collab_total = live ? stream.collaborationViewersCount ?? null : null,
+    total_viewers = costream_total ?? collab_total;
 
   return {
     id: props.userID,
@@ -81,8 +85,9 @@ export function cardToItem(props) {
     linkState: props.linkTo?.state ? { ...props.linkTo.state } : null,
 
     game: live && typeof props.metadataLeft === "string" ? props.metadataLeft : null,
-    viewers: live ? stream.collaborationViewersCount ?? props.viewerCount ?? stream.viewersCount ?? 0 : null,
-    ownViewers: live && stream.collaborationViewersCount != null ? props.viewerCount ?? stream.viewersCount ?? 0 : null,
+    viewers: live ? total_viewers ?? own_viewers : null,
+    ownViewers: total_viewers != null && total_viewers !== own_viewers ? own_viewers : null,
+    viewersType: costream_total != null ? "costream" : collab_total != null ? "collab" : null,
 
     stream: live
       ? {
