@@ -1,3 +1,4 @@
+import ClassicClips from "../../modules/directory/thumbnails/classic-clips";
 import ThumbnailPreviews from "../../modules/directory/thumbnails/previews";
 
 export class Directory_Thumbnails extends FrankerFaceZ.utilities.module.Module {
@@ -5,9 +6,33 @@ export class Directory_Thumbnails extends FrankerFaceZ.utilities.module.Module {
     super(...args);
 
     this.inject("settings");
+    this.inject("i18n");
+    this.inject("site");
+    this.inject("site.fine");
     this.inject("site.router");
+    this.inject("site.elemental");
 
+    this.classicClips = new ClassicClips(this);
     this.thumbnailPreviews = new ThumbnailPreviews(this);
+
+    // Directory - Thumbnails - Clips - Use classic landscape clip cards
+    this.settings.add("addon.trubbel.directory.thumbnails.classic-clips", {
+      default: false,
+      requires: ["context.route.name"],
+      process(ctx, val) {
+        return ["dir-game-clips", "user-clips"].includes(ctx.get("context.route.name")) ? val : false;
+      },
+      ui: {
+        sort: 0,
+        path: "Add-Ons > Trubbel\u2019s Utilities > Directory > Thumbnails >> Clips",
+        title: "Use classic landscape clip cards",
+        description: "Replaces Twitch's new portrait clip grid with the old landscape clip cards, showing duration, views, age and who clipped it.",
+        component: "setting-check-box"
+      },
+      changed: val => this.classicClips.handleSettingChange(val)
+    });
+
+
 
     // Directory - Thumbnails - Preview - Enable Thumbnail Previews
     this.settings.add("addon.trubbel.directory.thumbnails.preview", {
@@ -76,10 +101,12 @@ export class Directory_Thumbnails extends FrankerFaceZ.utilities.module.Module {
 
   onEnable() {
     this.router.on(":route", this.navigate, this);
+    this.classicClips.initialize();
     this.thumbnailPreviews.initialize();
   }
 
   async navigate() {
+    this.classicClips.initialize();
     this.thumbnailPreviews.handleNavigation();
   }
 }
