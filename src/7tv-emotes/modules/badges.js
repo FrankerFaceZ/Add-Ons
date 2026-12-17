@@ -25,9 +25,9 @@ export default class Badges extends FrankerFaceZ.utilities.module.Module {
 		// Load the "1 Month" subscriber badge so it can be hidden in FFZ without having to be seen first
 		this.addBadge({
 			id: '01GAF8RWW8000E8VNG1S1RMTBA',
-			name: '7TV Subscriber - 1 Month',
+			name: '7TV Subscriber',
 			tag: 'sub1',
-			tooltip: '7TV Subscriber (1 Month)',
+			tooltip: '7TV Subscriber',
 			host: {
 				url: '//cdn.7tv.app/badge/01GAF8RWW8000E8VNG1S1RMTBA'
 			}
@@ -73,12 +73,14 @@ export default class Badges extends FrankerFaceZ.utilities.module.Module {
 
 		if (this.badges.has(id)) return;
 
+		this.log.info('7tv badge', badge);
+
 		let title = badge.tooltip;
 		let subtext;
-		if (title.includes('Subscriber')) {
-			const split = title.split(' (');
+		if (title?.includes('Subscriber')) {
+			const split = title.split(' - ');
 			title = split[0];
-			subtext = `(${split[1]}`;
+			subtext = `(${split[1]})`;
 		}
 
 		const badgeData = {
