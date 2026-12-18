@@ -73,8 +73,6 @@ export default class Badges extends FrankerFaceZ.utilities.module.Module {
 
 		if (this.badges.has(id)) return;
 
-		this.log.info('7tv badge', badge);
-
 		let title = badge.tooltip;
 		let subtext;
 		if (title?.includes('Subscriber')) {
