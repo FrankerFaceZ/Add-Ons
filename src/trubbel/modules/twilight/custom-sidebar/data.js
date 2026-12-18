@@ -1,7 +1,111 @@
 const { duration_to_string } = FrankerFaceZ.utilities.time;
+const { createElement } = FrankerFaceZ.utilities.dom;
 
 export const FOLLOWED_SECTION_ID = "provider-side-nav-followed-channels-1";
 export const DEFAULT_AVATAR_COLOR = "#a970ff";
+
+export const SECTIONS = [
+  {
+    key: "recommended",
+    title: "Recommended Channels",
+    description: "Live channels recommended for you, shown by Twitch as **Live Channels** or **Recommended Channels**.",
+    ids: ["provider-side-nav-recommended-streams-1"],
+    selector: "recommended-channel"
+  },
+  {
+    key: "similar",
+    title: "Similar Channels",
+    description: "Channels that viewers of the channel you're watching also watch.",
+    ids: ["provider-side-nav-similar-streamer-currently-watching-1"],
+    selector: "similarity-channel"
+  },
+  {
+    key: "collaborators",
+    title: "Suggested Collaborators",
+    description: "Streamers suggested for you to collaborate with. Twitch only shows this to some streamers.",
+    ids: ["provider-suggested-collaborators-sidenav-1"],
+    selector: "recommended-collab-channel"
+  },
+  {
+    key: "popular",
+    title: "Popular Channels",
+    description: "Popular live channels. Twitch shows this when you aren't logged in.",
+    ids: ["provider-side-nav-popular-streams-1"],
+    selector: "popular-channel"
+  },
+  {
+    key: "categories",
+    title: "Recommended Categories",
+    description: "Categories recommended for you."
+  },
+  {
+    key: "other",
+    title: "Other Sections",
+    description: "Any other section Twitch adds to the sidebar, such as Live Shopping."
+  }
+];
+
+export const SECTION_SELECTORS = new Set(SECTIONS.map(type => type.selector).filter(Boolean));
+
+export function getSectionType(section) {
+  if (!section || !section.sectionId) return null;
+
+  const known = SECTIONS.find(type => type.ids && type.ids.includes(section.sectionId));
+  if (known) return known;
+
+  const channels = (section.streams?.length || 0) + (section.offlineChannels?.length || 0);
+  if (!channels && section.categories?.length) return SECTIONS.find(type => type.key === "categories");
+
+  return SECTIONS.find(type => type.key === "other");
+}
+
+const SECTION_ICONS = {
+  followed: [[true, "m12 6.429 1.036-1.006A5.076 5.076 0 0 1 16.57 4H17c2.761 0 5 2.175 5 4.857v.417a4.788 4.788 0 0 1-1.465 3.434L12 21l-8.536-8.292A4.788 4.788 0 0 1 2 9.274v-.417C2 6.175 4.239 4 7 4h.429c1.326 0 2.597.512 3.535 1.422L12 6.429Zm-2.43.428A3.076 3.076 0 0 0 7.43 6H7C5.288 6 4 7.333 4 8.857v.417c0 .739.302 1.46.858 2L12 18.212l7.142-6.938c.556-.54.858-1.261.858-2v-.417C20 7.333 18.712 6 17 6h-.429c-.814 0-1.583.315-2.142.857L12 9.217l-2.43-2.36Z"]],
+  channels: [[true, "M18 15v3a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v3l4-2v10l-4-2ZM4 6h12v12H4V6Z"]],
+  categories: [[false, "M5 2a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2V4h12a2 2 0 0 0-2-2H5Z"], [true, "M7 8a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2V8Zm2 0h10v12H9V8Z"]],
+  collaborators: [[true, "M3 7a5 5 0 1 1 6 4.9v.1a1 1 0 0 0 1 1h1a3 3 0 0 1 3 3v6h-2v-6a1 1 0 0 0-1-1h-1a2.99 2.99 0 0 1-2-.764A2.99 2.99 0 0 1 6 15H5a1 1 0 0 0-1 1v6H2v-6a3 3 0 0 1 3-3h1a1 1 0 0 0 1-1v-.1A5.002 5.002 0 0 1 3 7Zm5 3a3 3 0 1 1 0-6 3 3 0 0 1 0 6Z"], [false, "M17 8h2v3h3v2h-3v3h-2v-3h-3v-2h3V8Z"]],
+  shopping: [[true, "M5.089 2.004a1 1 0 0 1 .891.8L6.62 6H21a1 1 0 0 1 .962 1.274l-2 7A1 1 0 0 1 19 15H8.42l.4 2h9.68a2.5 2.5 0 1 1-2.45 2h-6.1q.05.243.05.5a2.5 2.5 0 1 1-3.2-2.4L4 4H2V2h3zM7.5 18.5a1 1 0 1 0 0 2 1 1 0 0 0 0-2m11 0a1 1 0 1 0 0 2 1 1 0 0 0 0-2M8.02 13h10.225l1.429-5H7.02z"]]
+};
+
+const built_icons = {};
+
+function buildIcon(key) {
+  if (!built_icons[key])
+    built_icons[key] = createElement(
+      "svg",
+      { width: 24, height: 24, viewBox: "0 0 24 24" },
+      SECTION_ICONS[key].map(([evenodd, d]) => createElement("path", evenodd ? { "fill-rule": "evenodd", "clip-rule": "evenodd", d } : { d }))
+    );
+
+  return built_icons[key];
+}
+
+export function getDefaultFollowedIcon() {
+  return buildIcon("followed");
+}
+
+export function getSectionIcon(section) {
+  const type = getSectionType(section);
+  if (!type) return buildIcon("channels");
+
+  if (section.sectionId === "provider-side-nav-live-shopping-1") return buildIcon("shopping");
+  if (type.key === "collaborators") return buildIcon("collaborators");
+  if (type.key === "categories") return buildIcon("categories");
+
+  return buildIcon("channels");
+}
+
+export function categoryToItem(category) {
+  return {
+    kind: "category",
+    id: category.id,
+    title: category.displayName || category.name || "",
+    avatar: category.avatarURL,
+    viewers: category.viewersCount ?? null,
+    tags: (category.tags || []).map(tag => tag?.localizedName).filter(Boolean),
+    pathname: `/directory/category/${category.slug}`
+  };
+}
 
 export function getThumbnailURL(login, width = 320, height = 180) {
   return `https://static-cdn.jtvnw.net/previews-ttv/live_user_${login}-${width}x${height}.jpg`;
@@ -95,6 +199,7 @@ export function cardToItem(props) {
           type: stream.type,
           title: stream.broadcaster?.broadcastSettings?.title || "",
           gameName: stream.game?.displayName || null,
+          gameKey: stream.game?.name || null,
           gameSlug: stream.game?.slug || null
         }
       : null,
@@ -140,7 +245,8 @@ function toPerson(user) {
     displayName: user.displayName,
     avatar: user.profileImageURL,
     color: user.primaryColorHex ? `#${user.primaryColorHex}` : DEFAULT_AVATAR_COLOR,
-    viewers: user.stream?.viewersCount ?? null
+    viewers: user.stream?.viewersCount ?? null,
+    title: user.broadcastSettings?.title || null
   };
 }
 
@@ -165,8 +271,16 @@ export const SORTS = [
   { value: "name_desc", title: "Name (Z to A)", paths: [SORT_DESC_PATH] }
 ];
 
-export function sortItems(items, sort, uptimes) {
-  const by_index = (a, b) => a.index - b.index,
+// Sort options for pinned channels and folders, "added" keeps the order they're listed in
+export const LIST_SORTS = [{ value: "added", title: "Order Added" }, ...SORTS.filter(option => option.value !== "recommended")];
+
+// order: logins in the order they were added, used instead of Twitch's order when given
+export function sortItems(items, sort, uptimes, order = null) {
+  const position = login => {
+      const index = order.indexOf(login);
+      return index === -1 ? Infinity : index;
+    },
+    by_index = order ? (a, b) => position(a.login) - position(b.login) || a.index - b.index : (a, b) => a.index - b.index,
     name = item => (item.login || item.displayName || "").toLowerCase(),
     started = item => {
       const value = item.stream && uptimes[item.stream.id];
@@ -434,12 +548,15 @@ export function getHypeTrainInfo(status) {
     gradient,
     icon,
     path = TRAIN_PATH,
-    prefix = false;
+    prefix = false,
+    level = true;
 
+  // Piñatas only last until destroyed and don't really have levels
   if (type === "PINATA") {
     key = "pinata";
     name = "Piñata";
     icon = CELEBRATION_ICON;
+    level = false;
   } else if (type === "GOLDEN_KAPPA" || status.isGoldenKappaTrain) {
     key = "golden_kappa";
     name = "Golden Kappa Train";
@@ -477,7 +594,8 @@ export function getHypeTrainInfo(status) {
 
   return {
     key: `hype_train.${key}`,
-    label: `${prefix ? "Shared " : ""}${name} • Level ${status.level || 1}`,
+    label: `${prefix ? "Shared " : ""}${name}${level ? ` • Level ${status.level || 1}` : ""}`,
+    level,
     icon: icon || trainIcon(gradient, path)
   };
 }
@@ -504,7 +622,7 @@ export function getIndicators(item, settings, now = Date.now()) {
 
   if (item.hypeTrain) {
     const train = getHypeTrainInfo(item.hypeTrain);
-    if (shown(train.key)) out.push({ type: "hype-train", ...train, short: String(item.hypeTrain.level || 1) });
+    if (shown(train.key)) out.push({ type: "hype-train", ...train, short: train.level ? String(item.hypeTrain.level || 1) : null });
   }
 
   if (item.watchStreak && shown("watch_streak"))

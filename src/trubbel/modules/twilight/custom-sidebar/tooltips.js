@@ -105,7 +105,29 @@ function createPerson(person, formatNumber) {
   );
 }
 
-function createCostream(costream, formatNumber) {
+function sortPeople(people, sort) {
+  const name = person => (person.login || person.displayName || "").toLowerCase(),
+    out = [...people];
+
+  switch (sort) {
+    case "viewers_asc":
+    case "viewers_desc": {
+      const dir = sort === "viewers_asc" ? 1 : -1;
+      return out.sort((a, b) => {
+        if (a.viewers == null || b.viewers == null) return a.viewers == null && b.viewers == null ? 0 : a.viewers == null ? 1 : -1;
+        return (a.viewers - b.viewers) * dir;
+      });
+    }
+    case "name_asc":
+      return out.sort((a, b) => name(a).localeCompare(name(b)));
+    case "name_desc":
+      return out.sort((a, b) => name(b).localeCompare(name(a)));
+  }
+
+  return out;
+}
+
+function createCostream(costream, formatNumber, sort) {
   if (!costream) return null;
 
   if (costream.role !== "ORGANIZER") {
@@ -130,7 +152,7 @@ function createCostream(costream, formatNumber) {
     <div class="ts-tip__section">
       <p class="ts-tip__heading">Co-streamers</p>
       <div class="ts-tip__people">
-        {costream.top.map(person => createPerson(person, formatNumber))}
+        {sortPeople(costream.top, sort).map(person => createPerson(person, formatNumber))}
         {remaining > 0 && (
           <div class="ts-tip__person ts-tip__person--more">
             <span class="ts-tip__person-name">
@@ -144,13 +166,13 @@ function createCostream(costream, formatNumber) {
   );
 }
 
-function createGuests(guests, formatNumber) {
+function createGuests(guests, formatNumber, sort) {
   if (!guests || !guests.length) return null;
 
   return (
     <div class="ts-tip__section">
       <p class="ts-tip__heading">Guests</p>
-      <div class="ts-tip__people">{guests.map(person => createPerson(person, formatNumber))}</div>
+      <div class="ts-tip__people">{sortPeople(guests, sort).map(person => createPerson(person, formatNumber))}</div>
     </div>
   );
 }
@@ -161,7 +183,7 @@ export function createCard(props) {
   return (
     <div class="ts-tip" style={props.width ? `width: ${props.width}px` : ""}>
       {createPreview(props)}
-      <p class="ts-tip__title ffz--line-clamp" style="--ffz-lines: 3" title={props.title}>
+      <p class={`ts-tip__title ffz--line-clamp${props.hidden && props.hidden.title ? " ts-tip__title--hidden" : ""}`} style="--ffz-lines: 3" title={props.hidden && props.hidden.title ? "" : props.title}>
         {props.title}
       </p>
       {props.gameName && (
@@ -186,19 +208,30 @@ export function createCard(props) {
           <span class="tw-ellipsis">{event.tipLabel || event.label}</span>
         </div>
       ))}
-      {createCostream(props.costream, formatNumber)}
-      {createGuests(props.guests, formatNumber)}
+      {createCostream(props.costream, formatNumber, props.costreamSort)}
+      {createGuests(props.guests, formatNumber, props.guestSort)}
     </div>
   );
 }
 
+// Same image FFZ uses for "Replace Image"
+const HIDDEN_THUMBNAIL = "https://static-cdn.jtvnw.net/ttv-static/404_preview-320x180.jpg";
+
 function createPreview(props) {
   if (!props.image && !props.embed) return null;
 
-  const media = props.embed ? <iframe src={props.embed} allow="autoplay; encrypted-media" frameBorder={0} /> : <img src={props.image} alt="" />;
+  const hidden = props.hidden,
+    media =
+      hidden && hidden.replace ? (
+        <img src={HIDDEN_THUMBNAIL} alt="" />
+      ) : props.embed ? (
+        <iframe src={props.embed} allow="autoplay; encrypted-media" frameBorder={0} />
+      ) : (
+        <img src={props.image} alt="" />
+      );
 
   return (
-    <div class="ts-tip__preview">
+    <div class={`ts-tip__preview${hidden && !hidden.replace ? " ts-tip__preview--blur" : ""}`}>
       {media}
       {(props.name || (props.streamType && props.streamType !== "live")) && (
         <div class="ts-tip__badges--left">

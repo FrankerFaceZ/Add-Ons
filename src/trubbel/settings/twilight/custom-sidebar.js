@@ -1,4 +1,4 @@
-import { EVENT_GROUPS, FOLLOWED_SECTION_ID, SORTS, UptimeStore, cardToItem } from "../../modules/twilight/custom-sidebar/data";
+import { EVENT_GROUPS, FOLLOWED_SECTION_ID, LIST_SORTS, SECTIONS, SECTION_SELECTORS, SORTS, UptimeStore, cardToItem, categoryToItem, getSectionIcon, getSectionType, getDefaultFollowedIcon } from "../../modules/twilight/custom-sidebar/data";
 import STYLE_URL from "../../modules/twilight/custom-sidebar/styles/custom-sidebar.scss";
 
 const { Dialog } = FrankerFaceZ.utilities.dialog;
@@ -12,7 +12,7 @@ const REFRESH_INTERVAL = 60 * 1000;
 const PINNED_KEY = "addon.trubbel.twilight.custom_sidebar.pinned";
 const FOLDERS_KEY = "addon.trubbel.twilight.custom_sidebar.folders";
 
-const STALE_TOOLTIPS = ["ts-card__pin", "ts-folder__avatar", "ts-sidebar__toggle-icon"];
+const STALE_TOOLTIPS = ["ts-card__pin", "ts-folder__avatar", "ts-sidebar__toggle-icon", "ts-category", "ts-section__icon"];
 
 export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module {
   constructor(...args) {
@@ -116,6 +116,18 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
       changed: () => this.updateSettings()
     });
 
+    this.settings.add("addon.trubbel.twilight.custom_sidebar.show_guests", {
+      default: true,
+      ui: {
+        sort: 7,
+        path: 'Add-Ons > Trubbel\u2019s Utilities > Overall > Custom Sidebar > General >> Appearance',
+        title: "Show Guests",
+        description: "Show the guest avatar and guest count (like `+2`) on channels with guests. Guests are always listed in tooltips.",
+        component: "setting-check-box"
+      },
+      changed: () => this.updateSettings()
+    });
+
     this.settings.add("addon.trubbel.twilight.custom_sidebar.viewer_count", {
       default: 2,
       ui: {
@@ -200,12 +212,30 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
       description: "Choose which events are shown on streams and in tooltips.",
       component: () => import("../../components/main_menu/custom-sidebar-events.vue"),
       groups: EVENT_GROUPS,
+      getExtraTerms: () => EVENT_GROUPS.flatMap(group => [group.name, ...group.events.map(event => event.title)]),
       getHidden: () => this.settings.get("addon.trubbel.twilight.custom_sidebar.hidden_events") || [],
       setHidden: list => this.setHiddenEvents(list),
       subscribe: fn => {
         this.event_listeners.add(fn);
         return () => this.event_listeners.delete(fn);
       }
+    });
+
+    SECTIONS.forEach((type, index) => {
+      this.settings.add(`addon.trubbel.twilight.custom_sidebar.sections.${type.key}`, {
+        default: true,
+        ui: {
+          sort: index,
+          path: 'Add-Ons > Trubbel\u2019s Utilities > Overall > Custom Sidebar > Sections @{"sort": -998} >> Sections',
+          title: type.title,
+          description: type.description,
+          component: "setting-check-box"
+        },
+        changed: () => {
+          this.rerenderSections();
+          this.pushSections();
+        }
+      });
     });
 
     this.settings.add("addon.trubbel.twilight.custom_sidebar.folders.enabled", {
@@ -242,6 +272,19 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
       changed: () => this.updateSettings()
     });
 
+    this.settings.add("addon.trubbel.twilight.custom_sidebar.folders.sort", {
+      default: "added",
+      ui: {
+        sort: 3,
+        path: 'Add-Ons > Trubbel\u2019s Utilities > Overall > Custom Sidebar > Folders >> General @{"sort": -999}',
+        title: "Sort Channels in Folders",
+        description: "How channels are sorted inside each folder. Live channels are always listed before offline ones.",
+        component: "setting-select-box",
+        data: LIST_SORTS.map(option => ({ value: option.value, title: option.title }))
+      },
+      changed: () => this.updateSettings()
+    });
+
     this.settings.addUI("addon.trubbel.twilight.custom_sidebar.folders.manage", {
       sort: 0,
       path: 'Add-Ons > Trubbel\u2019s Utilities > Overall > Custom Sidebar > Folders >> Folders',
@@ -254,6 +297,19 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
         this.folder_listeners.add(fn);
         return () => this.folder_listeners.delete(fn);
       }
+    });
+
+    this.settings.add("addon.trubbel.twilight.custom_sidebar.pinned.sort", {
+      default: "added",
+      ui: {
+        sort: 0,
+        path: 'Add-Ons > Trubbel\u2019s Utilities > Overall > Custom Sidebar > Pinned Channels >> General @{"sort": -999}',
+        title: "Sort Pinned Channels",
+        description: "How pinned channels are sorted. **Order Added** follows the list below. Live channels are always listed before offline ones.",
+        component: "setting-select-box",
+        data: LIST_SORTS.map(option => ({ value: option.value, title: option.title }))
+      },
+      changed: () => this.updateSettings()
     });
 
     this.settings.addUI("addon.trubbel.twilight.custom_sidebar.pinned.manage", {
@@ -332,6 +388,61 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
       changed: () => this.updateSettings()
     });
 
+    this.settings.add("addon.trubbel.twilight.custom_sidebar.tooltip.guest_sort", {
+      default: "default",
+      ui: {
+        sort: 0,
+        path: 'Add-Ons > Trubbel\u2019s Utilities > Overall > Custom Sidebar > Tooltips >> Appearance',
+        title: "Sort Guests",
+        description: "How guests are sorted in tooltips.",
+        component: "setting-select-box",
+        data: [
+          { value: "default", title: "Default" },
+          { value: "viewers_desc", title: "Viewers (High to Low)" },
+          { value: "viewers_asc", title: "Viewers (Low to High)" },
+          { value: "name_asc", title: "Name (A to Z)" },
+          { value: "name_desc", title: "Name (Z to A)" }
+        ]
+      },
+      changed: () => this.updateSettings()
+    });
+
+    this.settings.add("addon.trubbel.twilight.custom_sidebar.tooltip.costream_sort", {
+      default: "default",
+      ui: {
+        sort: 1,
+        path: 'Add-Ons > Trubbel\u2019s Utilities > Overall > Custom Sidebar > Tooltips >> Appearance',
+        title: "Sort Co-streamers",
+        description: "How co-streamers are sorted in the tooltip of the channel hosting the co-stream.",
+        component: "setting-select-box",
+        data: [
+          { value: "default", title: "Default" },
+          { value: "viewers_desc", title: "Viewers (High to Low)" },
+          { value: "viewers_asc", title: "Viewers (Low to High)" },
+          { value: "name_asc", title: "Name (A to Z)" },
+          { value: "name_desc", title: "Name (Z to A)" }
+        ]
+      },
+      changed: () => this.updateSettings()
+    });
+
+    this.settings.add("addon.trubbel.twilight.custom_sidebar.preview.hidden", {
+      default: 0,
+      ui: {
+        sort: 5,
+        path: 'Add-Ons > Trubbel\u2019s Utilities > Overall > Custom Sidebar > Tooltips >> Preview',
+        title: "Hidden Thumbnails",
+        description: "Hide the preview of streams in categories listed under [Directory > Categories > Hidden Thumbnails](~directory.categories), using the **Hidden Style** chosen there (replace or blur the image).",
+        component: "setting-select-box",
+        data: [
+          { value: 0, title: "Disabled" },
+          { value: 1, title: "Hide Preview" },
+          { value: 2, title: "Hide Preview and Title" }
+        ]
+      },
+      changed: () => this.updateSettings()
+    });
+
     this.settings.add("addon.trubbel.twilight.custom_sidebar.preview.delay", {
       default: 500,
       ui: {
@@ -359,14 +470,21 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
       n => n.injectedLatencyTracking && n.props && n.props.linkTo && has(n.props, "tooltipContent") && has(n.props, "metadataRight")
     );
 
+    this.SectionList = this.fine.define(
+      "trubbel-section-list",
+      n => n.injectedLatencyTracking && n.props && n.props.OnlineChannelRenderer && n.props.section && n.props.section.sectionId && n.props.section.sectionId !== FOLLOWED_SECTION_ID
+    );
+
     this.cards = new Map();
+    this.section_cards = new Map();
+    this.section_initial = new Map();
+    this.section_icons = new Map();
     this.pin_listeners = new Set();
     this.folder_listeners = new Set();
     this.event_listeners = new Set();
     this.uptime = new UptimeStore(this.twitch_data);
 
-    this.patched_list = null;
-    this.original_list_render = null;
+    this.patched = new Map();
     this.sidebar = null;
     this.styleLink = null;
     this.vue = null;
@@ -376,6 +494,7 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
     this.active = false;
 
     this.pushItems = debounce(this.pushItems, 100);
+    this.pushSections = debounce(this.pushSections, 100);
   }
 
   getSettings() {
@@ -387,6 +506,9 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
       sort: get("sort"),
       uptime: get("uptime"),
       show_avatars: get("show_avatars"),
+      show_guests: get("show_guests"),
+      guest_sort: get("tooltip.guest_sort"),
+      costream_sort: get("tooltip.costream_sort"),
       avatar_outline: get("avatar_outline"),
       viewer_count: get("viewer_count"),
       hide_viewers: get("viewer_count") === 0,
@@ -396,6 +518,8 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
       folders_enabled: get("folders.enabled"),
       folders_hide_empty: get("folders.hide_empty"),
       folders_hide_offline: get("folders.hide_offline"),
+      folders_sort: get("folders.sort"),
+      pinned_sort: get("pinned.sort"),
       hidden_events: get("hidden_events") || [],
       compact_events: get("compact_events"),
       preview: get("preview"),
@@ -403,6 +527,9 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
       preview_audio: get("preview.audio"),
       preview_delay: get("preview.delay"),
       preview_size: get("preview.size"),
+      preview_hidden: get("preview.hidden"),
+      hidden_games: this.settings.provider.get("directory.game.hidden-thumbnails", []),
+      hidden_style: this.settings.get("directory.hidden.style"),
       swap_sidebars: this.settings.get("layout.swap-sidebars"),
       is_dark: this.settings.get("theme.is-dark")
     };
@@ -442,6 +569,11 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
     this.sidebar.on("hide", this.destroyVue, this);
 
     this.FollowedList.ready(cls => this.patchList(cls));
+
+    this.SectionList.ready(cls => this.patchList(cls));
+    this.SectionList.on("mount", this.pushSections, this);
+    this.SectionList.on("update", this.pushSections, this);
+    this.SectionList.on("unmount", this.pushSections, this);
     this.FollowedList.on("mount", this.syncTwitchSort, this);
 
     this.SideNavCard.on("mount", this.updateCard, this);
@@ -456,6 +588,7 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
 
     this.on("settings:changed:layout.swap-sidebars", this.updateSettings, this);
     this.on("settings:changed:theme.is-dark", this.updateSettings, this);
+    this.on("settings:changed:directory.hidden.style", this.updateSettings, this);
     this.settings.provider.on("changed", this.onProviderChange, this);
 
     this.layout = this.site.children.layout;
@@ -476,6 +609,7 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
 
     this.off("settings:changed:layout.swap-sidebars", this.updateSettings, this);
     this.off("settings:changed:theme.is-dark", this.updateSettings, this);
+    this.off("settings:changed:directory.hidden.style", this.updateSettings, this);
     this.settings.provider.off("changed", this.onProviderChange, this);
 
     if (this.layout) {
@@ -486,15 +620,19 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
 
     this.FollowedList.off("mount", this.syncTwitchSort, this);
 
+    this.SectionList.off("mount", this.pushSections, this);
+    this.SectionList.off("update", this.pushSections, this);
+    this.SectionList.off("unmount", this.pushSections, this);
+
     this.SideNavCard.off("mount", this.updateCard, this);
     this.SideNavCard.off("update", this.updateCard, this);
     this.SideNavCard.off("unmount", this.removeCard, this);
 
-    if (this.patched_list) {
-      this.patched_list.prototype.render = this.original_list_render;
-      this.patched_list = null;
-      this.original_list_render = null;
+    if (this.patched.size) {
+      for (const [cls, original] of this.patched) cls.prototype.render = original;
+      this.patched.clear();
       this.rerenderList();
+      this.rerenderSections();
     }
 
     this.uptime.detach();
@@ -517,14 +655,18 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
     }
 
     this.cards.clear();
+    this.section_cards.clear();
+    this.section_initial.clear();
+    this.section_icons.clear();
     this.uptime.clear();
   }
 
+  // Followed Channels and the other sections can share a list component, so each class is only patched once
   patchList(cls) {
-    if (this.patched_list || !this.active) return;
+    if (!cls || this.patched.has(cls) || !this.active) return;
 
     const t = this,
-      original = (this.original_list_render = cls.prototype.render);
+      original = cls.prototype.render;
 
     cls.prototype.render = function () {
       const props = this.props,
@@ -532,7 +674,16 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
 
       if (!section) return original.call(this);
 
-      const total = section.streams.length + (t.settings.get("addon.trubbel.twilight.custom_sidebar.show_offline") ? section.offlineChannels.length : 0);
+      let total;
+
+      if (section.sectionId === FOLLOWED_SECTION_ID)
+        total = section.streams.length + (t.settings.get("addon.trubbel.twilight.custom_sidebar.show_offline") ? section.offlineChannels.length : 0);
+      else {
+        t.section_initial.set(section.sectionId, props.initialDisplayAmount);
+        if (!t.isSectionEnabled(section)) return original.call(this);
+
+        total = section.streams.length + section.offlineChannels.length + section.categories.length;
+      }
 
       this.props = {
         ...props,
@@ -547,10 +698,105 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
       }
     };
 
-    this.patched_list = cls;
-    this.log.info("Patched FollowedSideNavList");
+    this.patched.set(cls, original);
+    this.log.info("Patched sidebar list");
     this.rerenderList();
+    this.rerenderSections();
     this.syncTwitchSort();
+  }
+
+  rerenderSections() {
+    for (const inst of this.SectionList.instances) inst.forceUpdate();
+  }
+
+  isSectionEnabled(section) {
+    if (!section || section.sectionId === FOLLOWED_SECTION_ID) return false;
+
+    const type = getSectionType(section);
+    return !!type && this.settings.get(`addon.trubbel.twilight.custom_sidebar.sections.${type.key}`);
+  }
+
+  getSections() {
+    const lists = [];
+    for (const inst of this.SectionList.instances) if (inst.props?.section && inst.props.section.sectionId !== FOLLOWED_SECTION_ID) lists.push({ inst, node: this.fine.getHostNode(inst) });
+
+    lists.sort((a, b) => {
+      if (!a.node || !b.node || a.node === b.node) return 0;
+      return a.node.compareDocumentPosition(b.node) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1;
+    });
+
+    const by_selector = new Map(),
+      other = new Map();
+
+    for (const { selector, item } of this.section_cards.values()) {
+      const pool = SECTION_SELECTORS.has(selector) ? by_selector.get(selector) || by_selector.set(selector, new Map()).get(selector) : other;
+      pool.set(item.id, item);
+    }
+
+    const out = [],
+      seen = new Set();
+
+    for (const { inst, node } of lists) {
+      const section = inst.props.section,
+        id = section.sectionId;
+
+      this.readSectionIcon(node, id);
+
+      if (seen.has(id) || !this.isSectionEnabled(section)) continue;
+      seen.add(id);
+
+      const type = getSectionType(section);
+      let items;
+
+      if (type.key === "categories") items = section.categories.filter(entry => entry?.category?.slug).map(entry => categoryToItem(entry.category));
+      else {
+        const pool = (type.selector && by_selector.get(type.selector)) || other;
+        items = [...section.streams, ...section.offlineChannels].map(entry => pool.get(entry.user?.id)).filter(Boolean);
+      }
+
+      if (!items.length) continue;
+
+      out.push({
+        id,
+        key: type.key,
+        title: typeof inst.props.title === "string" && inst.props.title ? inst.props.title : type.title,
+        initial: this.section_initial.get(id) || 5,
+        icon: this.section_icons.get(id) || getSectionIcon(section),
+        items
+      });
+    }
+
+    return out;
+  }
+
+  readSectionIcon(node, id) {
+    const svg = node?.querySelector?.('[data-a-target="side-nav-header-collapsed"] svg');
+    if (!svg) return;
+
+    const icon = svg.cloneNode(true);
+    for (const title of icon.querySelectorAll("title")) title.remove();
+    icon.removeAttribute("class");
+
+    this.section_icons.set(id, icon);
+  }
+
+  getFollowedIcon() {
+    for (const inst of this.FollowedList.instances)
+      if (inst.props?.section?.sectionId === FOLLOWED_SECTION_ID) this.readSectionIcon(this.fine.getHostNode(inst), FOLLOWED_SECTION_ID);
+
+    return this.section_icons.get(FOLLOWED_SECTION_ID) || getDefaultFollowedIcon();
+  }
+
+  pushSections() {
+    const sections = this.getSections();
+    this.syncUptimes(sections);
+
+    const root = this.vueRoot;
+    if (!root) return;
+
+    root.sections = sections;
+    root.followedIcon = this.getFollowedIcon();
+    root.loggedIn = !!this.site.getUser();
   }
 
   getPinned() {
@@ -613,6 +859,7 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
   onProviderChange(key) {
     if (key === PINNED_KEY) this.pushPinned();
     else if (key === FOLDERS_KEY) this.pushFolders();
+    else if (key === "directory.game.hidden-thumbnails") this.updateSettings();
   }
 
   getFolders() {
@@ -729,33 +976,53 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
   }
 
   updateCard(inst) {
-    const props = inst?.props;
-    if (!props || props["data-test-selector"] !== "followed-channel") return;
+    const props = inst?.props,
+      selector = props?.["data-test-selector"];
 
-    this.cards.set(inst, cardToItem(props));
-    this.pushItems();
+    if (!selector) return;
+
+    if (selector === "followed-channel") {
+      this.cards.set(inst, cardToItem(props));
+      this.pushItems();
+      return;
+    }
+
+    if (!props.userID) return;
+
+    this.section_cards.set(inst, { selector, item: cardToItem(props) });
+    this.pushSections();
   }
 
   removeCard(inst) {
     if (this.cards.delete(inst)) this.pushItems();
+    if (this.section_cards.delete(inst)) this.pushSections();
   }
 
   pushItems() {
     const items = [...this.cards.values()].sort((a, b) => a.index - b.index);
-    const live_ids = new Set();
-    for (const item of items)
-      if (item.stream) {
-        live_ids.add(item.stream.id);
-        this.uptime.request(item.id, item.stream.id);
-      }
-
-    if (items.length) this.uptime.prune(live_ids);
+    this.syncUptimes();
 
     const root = this.vueRoot;
     if (root) {
       root.items = items;
       root.loaded = items.length > 0 || this.FollowedList.instances.size > 0;
     }
+  }
+
+  // Followed channels, plus streams in enabled sections (getSections skips disabled ones)
+  syncUptimes(sections = this.getSections()) {
+    const live_ids = new Set();
+
+    const request = item => {
+      if (!item.stream) return;
+      live_ids.add(item.stream.id);
+      this.uptime.request(item.id, item.stream.id);
+    };
+
+    for (const item of this.cards.values()) request(item);
+    for (const section of sections) for (const item of section.items) if (item.kind !== "category") request(item);
+
+    if (live_ids.size) this.uptime.prune(live_ids);
   }
 
   pushUptimes() {
@@ -822,6 +1089,9 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
               items: [...this.cards.values()].sort((a, b) => a.index - b.index),
               uptimes: this.uptime.toObject(),
               loaded: this.cards.size > 0 || this.FollowedList.instances.size > 0,
+              sections: this.getSections(),
+              followedIcon: this.getFollowedIcon(),
+              loggedIn: !!this.site.getUser(),
               setSort: value => this.setSort(value),
               pinned: this.getPinned(),
               togglePin: (login, button) => this.togglePin(login, button),
@@ -833,6 +1103,7 @@ export class Twilight_CustomSidebar extends FrankerFaceZ.utilities.module.Module
         });
 
         this.pushItems();
+        this.pushSections();
       })
       .catch(err => this.log.error("Unable to load the sidebar:", err));
 
