@@ -239,9 +239,17 @@ export default class Emotes extends FrankerFaceZ.utilities.module.Module {
 				}
 			}
 
+			const emotesByID = Map.groupBy(ffzEmotes, emote => emote.id);
+			const mergedEmotes = [];
+			for (const group of emotesByID.values()) {
+				const emote = group[0];
+				emote.aliases = group.map(entry => entry.name);
+				mergedEmotes.push(emote);
+			}
+
 			this.setToChannelMap.set(channelEmotes.id, channel.id);
 
-			this.setChannelSet(channel, ffzEmotes);
+			this.setChannelSet(channel, mergedEmotes);
 			return true;
 		}
 		else {
