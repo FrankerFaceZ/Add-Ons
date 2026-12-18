@@ -57,7 +57,7 @@
           </svg>
         </div>
 
-        <div v-else-if="guest" class="ts-card__guest-avatar">
+        <div v-else-if="guest && settings.show_guests !== false" class="ts-card__guest-avatar">
           <img :key="guest.id" :src="guest.avatar" :alt="guest.displayName" />
           <div class="ts-card__guest-avatar-border" />
         </div>
@@ -70,7 +70,7 @@
             <p class="ts-card__name" :title="name">
               {{ name }}
             </p>
-            <p v-if="guestCount" class="ts-card__guests" :title="name">+{{ guestCount }}</p>
+            <p v-if="guestCount && settings.show_guests !== false" class="ts-card__guests" :title="name">+{{ guestCount }}</p>
           </div>
           <div v-if="viewers" class="ts-card__viewers">
             <span class="ts-live-dot" />
@@ -99,7 +99,13 @@
           </div>
         </div>
 
-        <div v-if="costreamTitle" class="ts-card__row">
+        <div v-if="costreamTitle" class="ts-card__row ts-card__costream">
+          <img
+            v-if="item.costream.role !== 'ORGANIZER' && item.costream.organizer.avatar"
+            class="ts-card__costream-avatar"
+            :src="item.costream.organizer.avatar"
+            :alt="`Co-Streaming a broadcast by ${item.costream.organizer.login}`"
+          />
           <p class="ts-card__sub ts-card__costream-title" :title="costreamTitle">{{ costreamTitle }}</p>
         </div>
 
@@ -228,7 +234,7 @@ export default {
 
     costreamTitle() {
       if (!this.item.costream || !this.item.game) return null;
-      return (this.item.stream && this.item.stream.title) || null;
+      return (this.item.costream.organizer && this.item.costream.organizer.title) || null;
     },
 
     categoryURL() {
@@ -292,7 +298,18 @@ export default {
       },
 
       popperConfig: (target, tip, options) => {
-        options.placement = settings().swap_sidebars ? "left" : "right";
+        const swap = settings().swap_sidebars;
+        options.placement = swap ? "left" : "right";
+
+        const edge = target && target.closest(".ts-sidebar, .ts-section");
+        if (edge && edge !== target) {
+          const outer = edge.getBoundingClientRect(),
+            inner = target.getBoundingClientRect(),
+            extra = swap ? inner.left - outer.left : outer.right - inner.right;
+
+          if (extra > 1) options.modifiers.offset = { offset: [0, 10 + extra] };
+        }
+
         return options;
       }
     });
@@ -407,8 +424,17 @@ export default {
             type: item.viewersType
           };
 
+      // Follows FFZ's Hidden Thumbnails list and Hidden Style (Directory > Categories)
+      // The list can hold either the category's name or how it's displayed, so check both
+      const games = settings.hidden_games || [],
+        hidden =
+          settings.preview_hidden && [item.stream.gameKey, item.stream.gameName].some(game => game && games.includes(game))
+            ? { replace: settings.hidden_style != null && settings.hidden_style < 2, title: settings.preview_hidden === 2 }
+            : null;
+
       return createCard({
-        name: target && target.closest(".side-nav--collapsed") ? formatName(item.displayName, item.login) : null,
+        hidden,
+        name: this.$options.showTooltipName || (target && target.closest(".side-nav--collapsed")) ? formatName(item.displayName, item.login) : null,
         title: item.stream.title || item.displayName,
         gameName: item.game,
         streamType: item.stream.type,
@@ -420,6 +446,8 @@ export default {
         events: this.indicators,
         costream: item.costream,
         guests: item.guests,
+        guestSort: settings.guest_sort,
+        costreamSort: settings.costream_sort,
         formatNumber: n => this.tNumber(n),
         width: size
       });
