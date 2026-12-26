@@ -16,6 +16,8 @@ export default class FirstTimeChatter {
 
     this.isActive = false;
     this.lastProcessedChannel = null;
+    this.dismissedChannel = null;
+    this.lookupCounter = 0;
 
     this.handleNavigation = this.handleNavigation.bind(this);
     this.enableFirstTimeChatter = this.enableFirstTimeChatter.bind(this);
@@ -98,17 +100,18 @@ export default class FirstTimeChatter {
     }
 
     this.log.info("[FirstTimeChatter] Regular message sent, removing first-time chatter indicator");
+    this.dismissedChannel = this.currentChannel();
     this.clearFirstTimeChatterIndicator();
+  }
 
-    setTimeout(() => {
-      this.chat.off("chat:pre-send-message", this.handleMessageSent, this);
-    }, 0);
+  currentChannel() {
+    return this.router?.match?.[1] ?? null;
   }
 
   async processCurrentChannel() {
     if (!this.isActive) return;
 
-    const user = this.router?.match?.[1];
+    const user = this.currentChannel();
     if (!user) {
       this.log.info("[FirstTimeChatter] No user to process");
       return;
@@ -121,6 +124,10 @@ export default class FirstTimeChatter {
 
     this.log.info(`[FirstTimeChatter] Processing new user: ${user}`);
     this.lastProcessedChannel = user;
+    this.dismissedChannel = null;
+    this.clearFirstTimeChatterIndicator();
+
+    const thisLookupCounter = ++this.lookupCounter;
 
     try {
       const result = await this.apollo.client.query({
@@ -128,6 +135,14 @@ export default class FirstTimeChatter {
         variables: { login: user },
         fetchPolicy: "network-only"
       });
+
+      if (thisLookupCounter !== this.lookupCounter || this.lastProcessedChannel !== user) return;
+
+      if (this.dismissedChannel === user) {
+        this.log.info(`[FirstTimeChatter] Message already sent in ${user}, keeping indicator hidden`);
+        this.clearFirstTimeChatterIndicator();
+        return;
+      }
 
       const data = result?.data;
       const user_data = data?.user;
@@ -147,12 +162,12 @@ export default class FirstTimeChatter {
         this.applyFirstTimeChatterIndicator();
       } else {
         this.clearFirstTimeChatterIndicator();
-        this.chat.off("chat:pre-send-message", this.handleMessageSent, this);
       }
 
     } catch (error) {
       this.log.info(`[FirstTimeChatter] Error fetching user ${user}:`, error);
-      this.clearFirstTimeChatterIndicator();
+      if (thisLookupCounter === this.lookupCounter && this.lastProcessedChannel === user)
+        this.clearFirstTimeChatterIndicator();
     }
   }
 
@@ -175,6 +190,8 @@ export default class FirstTimeChatter {
 
     this.isActive = false;
     this.lastProcessedChannel = null;
+    this.dismissedChannel = null;
+    this.lookupCounter++;
 
     this.chat.off("chat:pre-send-message", this.handleMessageSent, this);
     this.clearFirstTimeChatterIndicator();
