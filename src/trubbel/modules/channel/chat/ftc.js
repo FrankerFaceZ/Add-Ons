@@ -94,7 +94,7 @@ export default class FirstTimeChatter {
   handleMessageSent(event) {
     const message = event.message;
 
-    if (message.startsWith("/")) {
+    if (message.startsWith("/")  && !message.startsWith("/me")) {
       this.log.info("[FirstTimeChatter] Command sent (valid or invalid), keeping first-time chatter status");
       return;
     }
