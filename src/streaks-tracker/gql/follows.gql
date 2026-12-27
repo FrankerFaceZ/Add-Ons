@@ -1,0 +1,10 @@
+query StreaksTracker_FollowStatus($ids: [ID!]!) {
+	users(ids: $ids) {
+		id
+		self {
+			follower {
+				followedAt
+			}
+		}
+	}
+}

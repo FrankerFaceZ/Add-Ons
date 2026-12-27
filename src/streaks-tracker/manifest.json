@@ -1,0 +1,15 @@
+{
+	"enabled": true,
+	"requires": [],
+	"targets": [
+		"main",
+		"clips"
+	],
+	"version": "1.0.0",
+	"name": "Streaks Tracker",
+	"author": "iMarbot",
+	"description": "Allows you to track all your active watch streaks via a top-bar menu.",
+	"settings": "add_ons.streaks_tracker",
+	"created": "2026-12-22T21:14:09.944Z",
+	"updated": "2026-12-27T22:08:42.959Z"
+}

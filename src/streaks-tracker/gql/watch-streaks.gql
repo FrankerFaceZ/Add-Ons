@@ -1,0 +1,29 @@
+query StreaksTracker_BatchGetWatchStreaks($filter: WatchStreakFilter) {
+	currentUser {
+		id
+	}
+	batchGetWatchStreaks(filter: $filter) {
+		channel {
+			id
+			displayName
+			owner {
+				id
+				login
+				profileImageURL(width: 70)
+			}
+			stream {
+				id
+				createdAt
+				game {
+					id
+					name
+				}
+			}
+		}
+		value
+		achievedAt
+		isSuspended
+		state
+		expiresAt
+	}
+}
