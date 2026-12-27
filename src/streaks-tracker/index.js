@@ -838,11 +838,8 @@ class StreaksTracker extends Addon {
 			return;
 
 		let anchor = root.querySelector('.streaks-tracker-anchor');
-		if (!anchor) {
-			anchor = this.buildAnchor(root);
-			if (!anchor)
-				return;
-		}
+		if (!anchor)
+			anchor = this.buildAnchor();
 
 		const container = this.menuContainer(root);
 		if (!container) {
@@ -918,23 +915,10 @@ class StreaksTracker extends Addon {
 			container.insertBefore(anchor, before);
 	}
 
-	buildAnchor(root) {
+	buildAnchor() {
 		const label = this.t('addon.streaks-tracker.button', 'Watch Streaks');
-		const menu = root.querySelector('.top-nav__menu') || root;
-		const sample = this.iconSample(menu) || this.iconSample(root);
 		const anchor = createElement('div', { className: 'streaks-tracker-anchor' });
-		let button;
-		if (sample) {
-			button = sample.cloneNode(true);
-			if (button.id)
-				button.removeAttribute('id');
-			this.useFlame(button);
-		} else {
-			button = createElement('button', { type: 'button' }, flameSvg(20));
-		}
-
-		button.type = 'button';
-		button.removeAttribute('aria-expanded');
+		const button = createElement('button', { type: 'button' }, flameSvg(20));
 		button.addEventListener('click', event => this.onButtonClick(event));
 		anchor.appendChild(createElement('div', { className: 'streaks-tracker-anchor__block' },
 			createElement('div', { className: 'streaks-tracker-anchor__center' },
@@ -958,37 +942,13 @@ class StreaksTracker extends Addon {
 		return anchor;
 	}
 
-	// A visible plain icon. Skip hidden buttons, Notifications, the avatar,
-	// and the FFZ control. Notifications keeps a filled circle.
-	iconSample(root) {
-		const buttons = root.querySelectorAll('button');
-		for (const button of buttons) {
-			if (!button.querySelector('svg') || button.querySelector('img'))
-				continue;
-			if (button.closest('.ffz-top-nav, .onsite-notifications, .streaks-tracker-anchor'))
-				continue;
-			const rect = button.getBoundingClientRect();
-			if (rect.width < 16 || rect.height < 16)
-				continue;
-			return button;
-		}
-		return null;
-	}
-
-	useFlame(button) {
-		const svgs = Array.from(button.querySelectorAll('svg'));
-		const sample = svgs[0];
-		for (const svg of svgs)
-			svg.replaceWith(flameSvg(sample || 20));
-	}
-
 	fallbackTip(label) {
 		return createElement('div', {
-				className: 'streaks-tracker-tip',
-				role: 'tooltip'
-			},
-			createElement('div', { className: 'streaks-tracker-tip-arrow', 'aria-hidden': 'true' }),
-			label);
+			className: 'streaks-tracker-tip',
+			role: 'tooltip'
+		},
+		createElement('div', { className: 'streaks-tracker-tip-arrow', 'aria-hidden': 'true' }),
+		label);
 	}
 
 	onButtonClick(event) {
@@ -1181,19 +1141,19 @@ class StreaksTracker extends Addon {
 	buildRow(entry) {
 		const href = `/${encodeURIComponent(entry.login)}`;
 		const channel = createElement('a', {
-				className: 'streaks-tracker-channel persistent-notification',
-				href,
-				'data-login': entry.login
-			},
-			this.buildAvatar(entry),
-			createElement('div', { className: 'streaks-tracker-copy persistent-notification__area' },
-				createElement('div', { className: 'persistent-notification__body streaks-tracker-name' },
-					createElement('span', { className: 'streaks-tracker-name-text' }, channelName(entry)),
-					this.followTag(entry),
-					this.expiringTag(entry)
-				),
-				this.buildDetail(entry)
-			));
+			className: 'streaks-tracker-channel persistent-notification',
+			href,
+			'data-login': entry.login
+		},
+		this.buildAvatar(entry),
+		createElement('div', { className: 'streaks-tracker-copy persistent-notification__area' },
+			createElement('div', { className: 'persistent-notification__body streaks-tracker-name' },
+				createElement('span', { className: 'streaks-tracker-name-text' }, channelName(entry)),
+				this.followTag(entry),
+				this.expiringTag(entry)
+			),
+			this.buildDetail(entry)
+		));
 		channel.addEventListener('click', event => this.onRowClick(event));
 
 		const parts = [channel];
